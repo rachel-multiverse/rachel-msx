@@ -1,0 +1,14 @@
+# Build output
+build/
+*.com
+*.bin
+*.rom
+
+# Editor files
+*.swp
+*~
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
