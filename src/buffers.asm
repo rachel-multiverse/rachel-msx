@@ -62,6 +62,10 @@ PAYLOAD_SIZE    equ     48
 ; Message types
 MSG_HELLO       equ     $01
 MSG_WELCOME     equ     $02
+
+; Platform ID (MSX = 0x0008)
+PLATFORM_ID_HI  equ     $00
+PLATFORM_ID_LO  equ     $08
 MSG_GAME_START  equ     $10
 MSG_GAME_STATE  equ     $11
 MSG_GAME_END    equ     $12

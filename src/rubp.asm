@@ -110,7 +110,7 @@ rsc_nc2:
         ret
 
 ; -----------------------------------------------------------------------------
-; Send HELLO message
+; Send HELLO message with player name and platform ID
 ; Input: HL = player name address
 ; -----------------------------------------------------------------------------
 rubp_send_hello:
@@ -126,13 +126,20 @@ rubp_send_hello:
 rsh_copy:
         ld      a, (hl)
         or      a
-        jr      z, rsh_done
+        jr      z, rsh_name_done
         ld      (de), a
         inc     hl
         inc     de
         djnz    rsh_copy
 
-rsh_done:
+rsh_name_done:
+        ; Platform ID at payload bytes 16-17 (big-endian)
+        ; MSX = 0x0008
+        ld      a, PLATFORM_ID_HI
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 16), a
+        ld      a, PLATFORM_ID_LO
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 17), a
+
         call    rubp_set_checksum
         call    net_send
         ret
