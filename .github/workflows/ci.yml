@@ -1,0 +1,54 @@
+name: MSX CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msx-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out client
+        uses: actions/checkout@v6
+
+      - name: Check out canonical protocol
+        uses: actions/checkout@v6
+        with:
+          repository: rachel-multiverse/protocol
+          path: canonical-protocol
+
+      - name: Check out pinned Emu198x
+        uses: actions/checkout@v6
+        with:
+          repository: emu198x/emu198x
+          ref: 3ad2c31590b61c0bf25418a22b27d55120f999ad
+          path: toolchain/emu198x
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libudev-dev pasmo
+
+      - name: Build Emu198x Z80 runner
+        run: cargo build --locked --manifest-path toolchain/emu198x/Cargo.toml -p emu198x-spectrum --no-default-features
+
+      - name: Build MSX client
+        run: make
+
+      - name: Run emulator-backed RUBP conformance
+        env:
+          RUBP_FIXTURES: ${{ github.workspace }}/canonical-protocol/specs/fixtures/rubp-messages-v1.json
+          EMU198X_SPECTRUM: ${{ github.workspace }}/toolchain/emu198x/target/debug/emu198x-spectrum
+        run: make conformance
+
+      - name: Check Python
+        run: python3 -m compileall -q conformance

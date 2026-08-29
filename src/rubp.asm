@@ -1,128 +1,55 @@
 ; =============================================================================
-; RUBP PROTOCOL MODULE - MSX
+; RUBP V1 PROTOCOL MODULE - MSX
 ; =============================================================================
 
-; -----------------------------------------------------------------------------
-; Initialize message header in TX buffer
-; Input: A = message type
-; -----------------------------------------------------------------------------
+; Build and clear a canonical 64-byte RUBP message. Input: A = message type.
 rubp_init_header:
-        ld      (rih_type), a
-
+        push    af
         ld      hl, SERIAL_TX_BUF
-        ld      a, MAGIC_0
-        ld      (hl), a
+        ld      de, SERIAL_TX_BUF + 1
+        ld      bc, 63
+        ld      (hl), 0
+        ldir
+        ld      hl, SERIAL_TX_BUF
+        ld      (hl), 'R'
         inc     hl
-        ld      a, MAGIC_1
-        ld      (hl), a
+        ld      (hl), 'A'
         inc     hl
-        ld      a, MAGIC_2
-        ld      (hl), a
+        ld      (hl), 'C'
         inc     hl
-        ld      a, MAGIC_3
-        ld      (hl), a
-
+        ld      (hl), 'H'
         ld      a, PROTOCOL_VER
         ld      (SERIAL_TX_BUF + HDR_VERSION), a
-
-        ld      a, (rih_type)
+        pop     af
         ld      (SERIAL_TX_BUF + HDR_TYPE), a
-
-        xor     a
-        ld      (SERIAL_TX_BUF + HDR_FLAGS), a
-        ld      (SERIAL_TX_BUF + HDR_RESERVED), a
-
         ld      a, (SEQUENCE_HI)
         ld      (SERIAL_TX_BUF + HDR_SEQ), a
         ld      a, (SEQUENCE_LO)
         ld      (SERIAL_TX_BUF + HDR_SEQ + 1), a
-
-        ; Increment sequence
         ld      hl, SEQUENCE_LO
         inc     (hl)
-        jr      nz, rih_no_carry
+        jr      nz, rih_sequence_done
         ld      hl, SEQUENCE_HI
         inc     (hl)
-rih_no_carry:
-
+rih_sequence_done:
         ld      a, (PLAYER_ID_HI)
         ld      (SERIAL_TX_BUF + HDR_PLAYER_ID), a
         ld      a, (PLAYER_ID_LO)
         ld      (SERIAL_TX_BUF + HDR_PLAYER_ID + 1), a
-
         ld      a, (GAME_ID_HI)
         ld      (SERIAL_TX_BUF + HDR_GAME_ID), a
         ld      a, (GAME_ID_LO)
         ld      (SERIAL_TX_BUF + HDR_GAME_ID + 1), a
-
-        ; Clear payload
-        ld      hl, SERIAL_TX_BUF + PAYLOAD_START
-        ld      b, PAYLOAD_SIZE
-        xor     a
-rih_clear:
-        ld      (hl), a
-        inc     hl
-        djnz    rih_clear
-
         ret
 
-rih_type:
-        defb    0
-
-; -----------------------------------------------------------------------------
-; Calculate and set checksum
-; -----------------------------------------------------------------------------
-rubp_set_checksum:
-        ld      hl, SERIAL_TX_BUF
-        ld      bc, 0                   ; Checksum accumulator
-        ld      d, 14                   ; Bytes before checksum
-
-rsc_loop1:
-        ld      a, (hl)
-        add     a, c
-        ld      c, a
-        jr      nc, rsc_nc1
-        inc     b
-rsc_nc1:
-        inc     hl
-        dec     d
-        jr      nz, rsc_loop1
-
-        ld      hl, SERIAL_TX_BUF + PAYLOAD_START
-        ld      d, PAYLOAD_SIZE
-
-rsc_loop2:
-        ld      a, (hl)
-        add     a, c
-        ld      c, a
-        jr      nc, rsc_nc2
-        inc     b
-rsc_nc2:
-        inc     hl
-        dec     d
-        jr      nz, rsc_loop2
-
-        ld      a, b
-        ld      (SERIAL_TX_BUF + HDR_CHECKSUM), a
-        ld      a, c
-        ld      (SERIAL_TX_BUF + HDR_CHECKSUM + 1), a
-
-        ret
-
-; -----------------------------------------------------------------------------
-; Send HELLO message with player name and platform ID
-; Input: HL = player name address
-; -----------------------------------------------------------------------------
+; Input: HL = null-terminated player name (maximum 16 bytes).
 rubp_send_hello:
         push    hl
-
         ld      a, MSG_HELLO
         call    rubp_init_header
-
         pop     hl
         ld      de, SERIAL_TX_BUF + PAYLOAD_START
-        ld      b, 16                   ; Max name length
-
+        ld      b, 16
 rsh_copy:
         ld      a, (hl)
         or      a
@@ -131,241 +58,250 @@ rsh_copy:
         inc     hl
         inc     de
         djnz    rsh_copy
-
 rsh_name_done:
-        ; Platform ID at payload bytes 16-17 (big-endian)
-        ; MSX = 0x0008
         ld      a, PLATFORM_ID_HI
         ld      (SERIAL_TX_BUF + PAYLOAD_START + 16), a
         ld      a, PLATFORM_ID_LO
         ld      (SERIAL_TX_BUF + PAYLOAD_START + 17), a
-
-        call    rubp_set_checksum
+        ld      a, SPEC_VERSION_HI
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 18), a
+        ld      a, SPEC_VERSION_LO
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 19), a
         call    net_send
         ret
 
-; -----------------------------------------------------------------------------
-; Send PLAY_CARD message
-; Input: A = nominated suit ($FF if none)
-; -----------------------------------------------------------------------------
+; Input: A = nominated suit ($FF if none).
 rubp_send_play_card:
-        ld      (rsp_suit), a
-
+        push    af
         ld      a, MSG_PLAY_CARD
         call    rubp_init_header
-
-        call    count_selected
-        ld      (SERIAL_TX_BUF + PAYLOAD_START), a
-
-        ld      a, (rsp_suit)
-        ld      (SERIAL_TX_BUF + PAYLOAD_START + 1), a
-
-        ; Copy selected cards
+        ld      hl, MY_HAND
+        ld      de, SERIAL_TX_BUF + PAYLOAD_START + 1
         ld      a, (SELECTED_LO)
         ld      c, a
         ld      a, (SELECTED_HI)
         ld      b, a
-        ld      hl, MY_HAND
-        ld      de, SERIAL_TX_BUF + PAYLOAD_START + 2
         ld      a, (HAND_COUNT)
+        ld      (rsp_remaining), a
+        xor     a
+        ld      (rsp_count), a
+rsp_loop:
+        ld      a, (rsp_remaining)
         or      a
         jr      z, rsp_done
-
-        push    af                      ; Save count
-
-rsp_loop:
-        ld      a, c
-        and     1
+        bit     0, c
         jr      z, rsp_next
-
         ld      a, (hl)
         ld      (de), a
         inc     de
-
+        ld      a, (rsp_count)
+        inc     a
+        ld      (rsp_count), a
 rsp_next:
+        inc     hl
         srl     b
         rr      c
-        inc     hl
-        pop     af
+        ld      a, (rsp_remaining)
         dec     a
-        push    af
-        jr      nz, rsp_loop
-
-        pop     af
-
+        ld      (rsp_remaining), a
+        jr      rsp_loop
 rsp_done:
-        call    rubp_set_checksum
+        ld      a, (rsp_count)
+        ld      (SERIAL_TX_BUF + PAYLOAD_START), a
+        pop     af
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 33), a
+        ld      a, SPEC_VERSION_HI
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 34), a
+        ld      a, SPEC_VERSION_LO
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 35), a
+        ld      hl, SERIAL_TX_BUF + PAYLOAD_START + 36
+        call    write_obs_hash
         call    net_send
         ret
+rsp_count:      defb    0
+rsp_remaining:  defb    0
 
-rsp_suit:
-        defb    0
-
-; -----------------------------------------------------------------------------
-; Count set bits in SELECTED_LO/HI
-; Returns: A = count
-; -----------------------------------------------------------------------------
+; Return the number of set bits in SELECTED_LO/HI in A.
 count_selected:
         ld      a, (SELECTED_LO)
         ld      c, a
         ld      a, (SELECTED_HI)
         ld      b, a
-        ld      e, 0                    ; Counter
-        ld      d, 16                   ; Bits to check
-
-cs_loop:
+        ld      d, 16
+        ld      e, 0
+rcs_loop:
         srl     b
         rr      c
-        jr      nc, cs_skip
+        jr      nc, rcs_next
         inc     e
-cs_skip:
+rcs_next:
         dec     d
-        jr      nz, cs_loop
-
+        jr      nz, rcs_loop
         ld      a, e
         ret
 
-; -----------------------------------------------------------------------------
-; Send DRAW_CARD message
-; Input: A = number of cards to draw
-; -----------------------------------------------------------------------------
+; Input: A = reason (0 cannot play, 1 attack penalty). Count is one.
 rubp_send_draw_card:
-        ld      (rsd_count), a
-
+        push    af
         ld      a, MSG_DRAW_CARD
         call    rubp_init_header
-
-        ld      a, (rsd_count)
+        pop     af
         ld      (SERIAL_TX_BUF + PAYLOAD_START), a
-
-        call    rubp_set_checksum
+        ld      a, 1
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 1), a
+        ld      a, SPEC_VERSION_HI
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 2), a
+        ld      a, SPEC_VERSION_LO
+        ld      (SERIAL_TX_BUF + PAYLOAD_START + 3), a
+        ld      hl, SERIAL_TX_BUF + PAYLOAD_START + 4
+        call    write_obs_hash
         call    net_send
         ret
 
-rsd_count:
-        defb    0
+; Input: HL = flags byte, followed by eight hash bytes.
+write_obs_hash:
+        ld      a, (HASH_VALID)
+        or      a
+        ret     z
+        ld      (hl), 1
+        inc     hl
+        ex      de, hl
+        ld      hl, OBSERVED_HASH
+        ld      bc, 8
+        ldir
+        ret
 
-; -----------------------------------------------------------------------------
-; Receive a message into RX buffer
-; -----------------------------------------------------------------------------
 rubp_receive:
         call    net_recv
         ret
 
-; -----------------------------------------------------------------------------
-; Validate received message
-; Returns: A = 0 if valid, non-zero if invalid
-; -----------------------------------------------------------------------------
+; Returns A=0 for a valid v1 header, A=1 otherwise.
 rubp_validate:
-        ld      a, (SERIAL_RX_BUF)
-        cp      MAGIC_0
+        ld      hl, SERIAL_RX_BUF
+        ld      a, (hl)
+        cp      'R'
         jr      nz, rv_invalid
-        ld      a, (SERIAL_RX_BUF + 1)
-        cp      MAGIC_1
+        inc     hl
+        ld      a, (hl)
+        cp      'A'
         jr      nz, rv_invalid
-        ld      a, (SERIAL_RX_BUF + 2)
-        cp      MAGIC_2
+        inc     hl
+        ld      a, (hl)
+        cp      'C'
         jr      nz, rv_invalid
-        ld      a, (SERIAL_RX_BUF + 3)
-        cp      MAGIC_3
+        inc     hl
+        ld      a, (hl)
+        cp      'H'
         jr      nz, rv_invalid
-
         ld      a, (SERIAL_RX_BUF + HDR_VERSION)
         cp      PROTOCOL_VER
         jr      nz, rv_invalid
-
         xor     a
         ret
-
 rv_invalid:
         ld      a, 1
         ret
 
-; -----------------------------------------------------------------------------
-; Get message type
-; Returns: A = message type
-; -----------------------------------------------------------------------------
 rubp_get_type:
         ld      a, (SERIAL_RX_BUF + HDR_TYPE)
         ret
 
-; -----------------------------------------------------------------------------
-; Parse WELCOME message
-; -----------------------------------------------------------------------------
 rubp_parse_welcome:
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 1)
-        ld      (PLAYER_ID_LO), a
         ld      a, (SERIAL_RX_BUF + PAYLOAD_START)
         ld      (PLAYER_ID_HI), a
-
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 1)
+        ld      (PLAYER_ID_LO), a
+        ld      (MY_INDEX), a           ; player IDs are allocated in seat order
         ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 2)
-        ld      (MY_INDEX), a
-
-        ret
-
-; -----------------------------------------------------------------------------
-; Parse GAME_START message
-; -----------------------------------------------------------------------------
-rubp_parse_game_start:
-        ld      a, (SERIAL_RX_BUF + HDR_GAME_ID + 1)
-        ld      (GAME_ID_LO), a
-        ld      a, (SERIAL_RX_BUF + HDR_GAME_ID)
         ld      (GAME_ID_HI), a
-
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START)
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 3)
+        ld      (GAME_ID_LO), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 4)
         ld      (PLAYER_COUNT), a
-
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 1)
-        ld      (CURRENT_TURN), a
-
+        ld      a, CONN_WAITING
+        ld      (CONN_STATE), a
         ret
 
-; -----------------------------------------------------------------------------
-; Parse GAME_STATE message
-; -----------------------------------------------------------------------------
-rubp_parse_game_state:
+; GAME_START and CARD_DRAWN share CardCount@0, Cards@1.
+rubp_parse_game_start:
+        xor     a
+        ld      (CURSOR_POS), a
+        ld      (SELECTED_LO), a
+        ld      (SELECTED_HI), a
         ld      a, (SERIAL_RX_BUF + PAYLOAD_START)
-        ld      (CURRENT_TURN), a
-
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 1)
-        ld      (DIRECTION), a
-
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 2)
-        ld      (DISCARD_TOP), a
-
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 3)
-        ld      (NOMINATED_SUIT), a
-
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 4)
-        ld      (DECK_COUNT), a
-
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 5)
-        ld      (PENDING_DRAWS), a
-
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 6)
-        ld      (PENDING_SKIPS), a
-
-        ; Copy player counts
-        ld      hl, SERIAL_RX_BUF + PAYLOAD_START + 8
-        ld      de, PLAYER_COUNTS
-        ld      bc, 8
-        ldir
-
-        ; Copy hand
-        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 7)
         ld      (HAND_COUNT), a
-
+        ld      b, a
+        ld      hl, SERIAL_RX_BUF + PAYLOAD_START + 1
+        ld      de, MY_HAND
+rpgs_copy:
+        ld      a, b
         or      a
         ret     z
-
-        ld      b, a
-        ld      hl, SERIAL_RX_BUF + PAYLOAD_START + 16
-        ld      de, MY_HAND
-pgs_hand:
         ld      a, (hl)
         ld      (de), a
         inc     hl
         inc     de
-        djnz    pgs_hand
+        djnz    rpgs_copy
+        ret
 
+rubp_parse_card_drawn:
+        ld      a, (HAND_COUNT)
+        ld      e, a
+        ld      d, 0
+        ld      hl, MY_HAND
+        add     hl, de
+        ex      de, hl
+        ld      hl, SERIAL_RX_BUF + PAYLOAD_START + 1
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START)
+        ld      b, a
+        ld      c, a
+rpcd_copy:
+        ld      a, b
+        or      a
+        jr      z, rpcd_done
+        ld      a, (hl)
+        ld      (de), a
+        inc     hl
+        inc     de
+        djnz    rpcd_copy
+rpcd_done:
+        ld      a, (HAND_COUNT)
+        add     a, c
+        ld      (HAND_COUNT), a
+        ret
+
+rubp_parse_game_state:
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START)
+        ld      (CURRENT_TURN), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 1)
+        ld      (DIRECTION), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 2)
+        ld      (DISCARD_TOP), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 3)
+        ld      (NOMINATED_SUIT), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 4)
+        ld      (PENDING_DRAWS), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 5)
+        ld      (PENDING_SKIPS), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 6)
+        ld      (DECK_COUNT), a
+        ld      hl, SERIAL_RX_BUF + PAYLOAD_START + 7
+        ld      de, PLAYER_COUNTS
+        ld      bc, 8
+        ldir
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 15)
+        ld      (GAME_OVER), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 16)
+        ld      (WINNER_INDEX), a
+        xor     a
+        ld      (HASH_VALID), a
+        ld      a, (SERIAL_RX_BUF + PAYLOAD_START + 23)
+        and     1
+        ret     z
+        ld      hl, SERIAL_RX_BUF + PAYLOAD_START + 24
+        ld      de, OBSERVED_HASH
+        ld      bc, 8
+        ldir
+        ld      a, 1
+        ld      (HASH_VALID), a
         ret

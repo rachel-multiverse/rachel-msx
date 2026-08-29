@@ -20,6 +20,20 @@ make
 # Output: build/rachel.com (MSX-DOS executable)
 ```
 
+## Protocol Conformance
+
+The client speaks RUBP v1 using platform ID `0x0008`. Its real Z80 codec is
+tested against the canonical protocol vectors, including action encoders,
+public-state decoding, and private hand updates:
+
+```bash
+make conformance
+```
+
+Set `RUBP_FIXTURES` or keep the canonical `rachel-multiverse/protocol`
+repository beside this checkout. Set `EMU198X_SPECTRUM` when the headless
+Emu198x Z80 runner is not in its default development location.
+
 ## Hardware Setup
 
 Install the GR8NET cartridge and ensure network connectivity. The client uses the GR8NET UNAPI for TCP/IP operations.

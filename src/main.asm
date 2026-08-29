@@ -48,7 +48,14 @@ main_loop:
         jr      ml_input
 
 ml_chk_end:
-        cp      MSG_GAME_END
+        cp      MSG_CARD_DRAWN
+        jr      nz, ml_chk_won
+        call    rubp_parse_card_drawn
+        call    draw_hand
+        jr      ml_input
+
+ml_chk_won:
+        cp      MSG_PLAYER_WON
         jr      nz, ml_input
         call    draw_game_end
         call    wait_key
@@ -132,7 +139,7 @@ ml_send_play:
         jp      main_loop
 
 ml_draw:
-        ld      a, 1
+        xor     a                       ; reason 0 = cannot play/manual draw
         call    rubp_send_draw_card
         jp      main_loop
 
@@ -359,6 +366,10 @@ PENDING_DRAWS:  defb    0
 PENDING_SKIPS:  defb    0
 PLAYER_COUNT:   defb    0
 MY_INDEX:       defb    0
+GAME_OVER:      defb    0
+WINNER_INDEX:   defb    $FF
+OBSERVED_HASH:  defs    8, 0
+HASH_VALID:     defb    0
 
 ; Hand data
 HAND_COUNT:     defb    0

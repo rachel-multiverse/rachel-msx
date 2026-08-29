@@ -50,28 +50,30 @@ PROTOCOL_VER    equ     1
 HDR_MAGIC       equ     0               ; 4 bytes
 HDR_VERSION     equ     4               ; 1 byte
 HDR_TYPE        equ     5               ; 1 byte
-HDR_FLAGS       equ     6               ; 1 byte
-HDR_RESERVED    equ     7               ; 1 byte
-HDR_SEQ         equ     8               ; 2 bytes
-HDR_PLAYER_ID   equ     10              ; 2 bytes
-HDR_GAME_ID     equ     12              ; 2 bytes
-HDR_CHECKSUM    equ     14              ; 2 bytes
+HDR_SEQ         equ     6               ; 2 bytes, big-endian
+HDR_PLAYER_ID   equ     8               ; 2 bytes, big-endian
+HDR_GAME_ID     equ     10              ; 2 bytes, big-endian
+HDR_TIMESTAMP   equ     12              ; 4 bytes, zero on this client
 PAYLOAD_START   equ     16
 PAYLOAD_SIZE    equ     48
 
 ; Message types
 MSG_HELLO       equ     $01
 MSG_WELCOME     equ     $02
+MSG_GAME_START  equ     $03
+MSG_PLAY_CARD   equ     $04
+MSG_DRAW_CARD   equ     $05
+MSG_CARD_DRAWN  equ     $06
+MSG_GAME_STATE  equ     $07
+MSG_TURN_START  equ     $08
+MSG_TURN_END    equ     $09
+MSG_PLAYER_WON  equ     $0A
+MSG_ERROR       equ     $0B
+MSG_PLAYER_LIST equ     $0C
 
 ; Platform ID (MSX = 0x0008)
 PLATFORM_ID_HI  equ     $00
 PLATFORM_ID_LO  equ     $08
-MSG_GAME_START  equ     $10
-MSG_GAME_STATE  equ     $11
-MSG_GAME_END    equ     $12
-MSG_PLAY_CARD   equ     $20
-MSG_DRAW_CARD   equ     $21
-MSG_NOMINATE    equ     $22
 
 ; -----------------------------------------------------------------------------
 ; Connection States
@@ -80,6 +82,9 @@ CONN_DISCONNECTED equ   0
 CONN_HANDSHAKE    equ   1
 CONN_WAITING      equ   2
 CONN_PLAYING      equ   3
+
+SPEC_VERSION_HI equ   $00
+SPEC_VERSION_LO equ   $01
 
 ; -----------------------------------------------------------------------------
 ; Card Constants
