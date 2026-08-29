@@ -82,11 +82,11 @@ rubp_send_play_card:
         ld      a, (SELECTED_HI)
         ld      b, a
         ld      a, (HAND_COUNT)
-        ld      (rsp_remaining), a
+        ld      (RSP_REMAINING), a
         xor     a
-        ld      (rsp_count), a
+        ld      (RSP_COUNT), a
 rsp_loop:
-        ld      a, (rsp_remaining)
+        ld      a, (RSP_REMAINING)
         or      a
         jr      z, rsp_done
         bit     0, c
@@ -94,19 +94,19 @@ rsp_loop:
         ld      a, (hl)
         ld      (de), a
         inc     de
-        ld      a, (rsp_count)
+        ld      a, (RSP_COUNT)
         inc     a
-        ld      (rsp_count), a
+        ld      (RSP_COUNT), a
 rsp_next:
         inc     hl
         srl     b
         rr      c
-        ld      a, (rsp_remaining)
+        ld      a, (RSP_REMAINING)
         dec     a
-        ld      (rsp_remaining), a
+        ld      (RSP_REMAINING), a
         jr      rsp_loop
 rsp_done:
-        ld      a, (rsp_count)
+        ld      a, (RSP_COUNT)
         ld      (SERIAL_TX_BUF + PAYLOAD_START), a
         pop     af
         ld      (SERIAL_TX_BUF + PAYLOAD_START + 33), a
@@ -118,9 +118,6 @@ rsp_done:
         call    write_obs_hash
         call    net_send
         ret
-rsp_count:      defb    0
-rsp_remaining:  defb    0
-
 ; Return the number of set bits in SELECTED_LO/HI in A.
 count_selected:
         ld      a, (SELECTED_LO)

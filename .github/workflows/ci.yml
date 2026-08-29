@@ -35,11 +35,20 @@ jobs:
           ref: 3ad2c31590b61c0bf25418a22b27d55120f999ad
           path: toolchain/emu198x
 
+      - name: Check out freely licensed C-BIOS
+        uses: actions/checkout@v6
+        with:
+          repository: libretro/blueMSX-libretro
+          ref: e3086eb5d36d77fa11704cf53dc176686e70127d
+          path: toolchain/cbios
+          sparse-checkout: system/bluemsx/Machines/MSX - C-BIOS
+          sparse-checkout-cone-mode: false
+
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libudev-dev pasmo
 
-      - name: Build Emu198x Z80 runner
-        run: cargo build --locked --manifest-path toolchain/emu198x/Cargo.toml -p emu198x-spectrum --no-default-features
+      - name: Build Emu198x MSX runner
+        run: cargo build --locked --manifest-path toolchain/emu198x/Cargo.toml -p emu198x-msx --no-default-features
 
       - name: Build MSX client
         run: make
@@ -47,7 +56,8 @@ jobs:
       - name: Run emulator-backed RUBP conformance
         env:
           RUBP_FIXTURES: ${{ github.workspace }}/canonical-protocol/specs/fixtures/rubp-messages-v1.json
-          EMU198X_SPECTRUM: ${{ github.workspace }}/toolchain/emu198x/target/debug/emu198x-spectrum
+          EMU198X_MSX: ${{ github.workspace }}/toolchain/emu198x/target/debug/emu198x-msx
+          EMU198X_MSX_BIOS: ${{ github.workspace }}/toolchain/cbios/system/bluemsx/Machines/MSX - C-BIOS/cbios_main_msx1.rom
         run: make conformance
 
       - name: Check Python

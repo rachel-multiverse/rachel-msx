@@ -1,6 +1,6 @@
 ; RUBP v1 conformance harness for the MSX client's real Z80 codec.
-; The codec is hardware-independent, so this test boots it in a minimal Z80
-; tape image and captures results from RAM without requiring a proprietary BIOS.
+; Boots as an MSX cartridge under freely redistributable C-BIOS and captures
+; results from RAM, so CI exercises the intended machine without proprietary firmware.
 
         include "../src/buffers.asm"
 
@@ -13,36 +13,41 @@ CAP_START  equ $c130
 CAP_DRAWN  equ $c160
 CAP_DONE   equ $c0ff
 
-CONN_STATE     equ $b000
-CURRENT_TURN   equ $b001
-DIRECTION      equ $b002
-DISCARD_TOP    equ $b003
-NOMINATED_SUIT equ $b004
-DECK_COUNT     equ $b005
-PENDING_DRAWS  equ $b006
-PENDING_SKIPS  equ $b007
-PLAYER_COUNT   equ $b008
-MY_INDEX       equ $b009
-GAME_OVER      equ $b00a
-WINNER_INDEX   equ $b00b
-OBSERVED_HASH  equ $b010
-HASH_VALID     equ $b018
-HAND_COUNT     equ $b019
-CURSOR_POS     equ $b01a
-SELECTED_LO    equ $b01b
-SELECTED_HI    equ $b01c
-PLAYER_ID_HI   equ $b020
-PLAYER_ID_LO   equ $b021
-GAME_ID_HI     equ $b022
-GAME_ID_LO     equ $b023
-SEQUENCE_HI    equ $b024
-SEQUENCE_LO    equ $b025
-PLAYER_COUNTS  equ $b030
-MY_HAND        equ $b040
-SERIAL_TX_BUF  equ $b080
-SERIAL_RX_BUF  equ $b0c0
+CONN_STATE     equ $c200
+CURRENT_TURN   equ $c201
+DIRECTION      equ $c202
+DISCARD_TOP    equ $c203
+NOMINATED_SUIT equ $c204
+DECK_COUNT     equ $c205
+PENDING_DRAWS  equ $c206
+PENDING_SKIPS  equ $c207
+PLAYER_COUNT   equ $c208
+MY_INDEX       equ $c209
+GAME_OVER      equ $c20a
+WINNER_INDEX   equ $c20b
+OBSERVED_HASH  equ $c210
+HASH_VALID     equ $c218
+HAND_COUNT     equ $c219
+CURSOR_POS     equ $c21a
+SELECTED_LO    equ $c21b
+SELECTED_HI    equ $c21c
+PLAYER_ID_HI   equ $c220
+PLAYER_ID_LO   equ $c221
+GAME_ID_HI     equ $c222
+GAME_ID_LO     equ $c223
+SEQUENCE_HI    equ $c224
+SEQUENCE_LO    equ $c225
+RSP_COUNT      equ $c226
+RSP_REMAINING  equ $c227
+PLAYER_COUNTS  equ $c230
+MY_HAND        equ $c240
+SERIAL_TX_BUF  equ $c280
+SERIAL_RX_BUF  equ $c2c0
 
-        org $8000
+        org $4000
+        defb "AB"
+        defw start                     ; cartridge initialisation entry
+        defw 0,0,0                     ; statement, device, text handlers
 start:
         di
         call test_hello
@@ -232,4 +237,5 @@ card_drawn_msg:
 
         include "../src/rubp.asm"
         include "build/vectors.inc"
+        defs $c000-$, $ff              ; 32 KiB plain cartridge image
         end start

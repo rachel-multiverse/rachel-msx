@@ -31,8 +31,9 @@ make conformance
 ```
 
 Set `RUBP_FIXTURES` or keep the canonical `rachel-multiverse/protocol`
-repository beside this checkout. Set `EMU198X_SPECTRUM` when the headless
-Emu198x Z80 runner is not in its default development location.
+repository beside this checkout. Set `EMU198X_MSX` when the headless emulator
+is not in its default development location and `EMU198X_MSX_BIOS` to a 32 KiB
+MSX1 BIOS; the CI uses freely redistributable C-BIOS.
 
 ## Hardware Setup
 

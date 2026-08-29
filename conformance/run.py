@@ -13,10 +13,11 @@ FIXTURES = os.environ.get(
     os.path.abspath(os.path.join(HERE, "..", "..", "protocol", "specs", "fixtures", "rubp-messages-v1.json")),
 )
 EMU = os.environ.get(
-    "EMU198X_SPECTRUM",
-    os.path.expanduser("~/Projects/198x/Emu198x/emu198x/target/debug/emu198x-spectrum"),
+    "EMU198X_MSX",
+    os.path.expanduser("~/Projects/198x/Emu198x/emu198x/target/debug/emu198x-msx"),
 )
-TAP = os.path.join(BUILD, "harness.tap")
+MSX_BIOS = os.environ.get("EMU198X_MSX_BIOS")
+ROM = os.path.join(BUILD, "harness.rom")
 SCRIPT = os.path.join(BUILD, "session.json")
 
 ENC = {"hello": 0xC000, "play_card": 0xC040, "draw_card": 0xC080}
@@ -39,27 +40,28 @@ def prepare(fixtures):
     with open(os.path.join(BUILD, "vectors.inc"), "w") as output:
         output.write(emit("welcome_msg", golden(fixtures, "welcome")) + "\n")
         output.write(emit("game_state_msg", golden(fixtures, "game_state")) + "\n")
-    subprocess.run(["pasmo", "--tapbas", "harness.asm", TAP], cwd=HERE, check=True)
+    subprocess.run(["pasmo", "harness.asm", ROM], cwd=HERE, check=True)
 
 
 def capture():
     if not os.path.exists(EMU):
-        sys.exit(f"emu198x-spectrum not found at {EMU}")
+        sys.exit(f"emu198x-msx not found at {EMU}")
+    if not MSX_BIOS or not os.path.exists(MSX_BIOS):
+        sys.exit("set EMU198X_MSX_BIOS to a 32 KiB MSX1 BIOS (C-BIOS is supported)")
     reads = [(DONE, 1)] + [(addr, 64) for addr in ENC.values()]
     reads += [(WELC, 7), (GS, 26), (START, 6), (DRAWN, 8)]
-    steps = [
-        {"action": "wait_for_query_bool", "path": "tape.playing", "value": False, "max_frames": 200000},
-        {"action": "run_frames", "frames": 400},
-    ] + [{"action": "memory_read", "addr": addr, "len": length} for addr, length in reads]
+    steps = [{"action": "run_frames", "frames": 600}]
+    steps += [{"action": "memory_read", "addr": addr, "len": length} for addr, length in reads]
     with open(SCRIPT, "w") as output:
         json.dump(steps, output)
+    command = [EMU, "--headless", "--bios", MSX_BIOS, "--cart", ROM, "--script", SCRIPT]
     result = subprocess.run(
-        [EMU, "--headless", "--tape", TAP, "--autoload-tape", "--script", SCRIPT],
+        command,
         cwd=HERE, capture_output=True, text=True,
     )
     if result.returncode:
         detail = result.stderr.strip() or result.stdout.strip() or "no emulator output"
-        sys.exit(f"emu198x-spectrum failed: {detail}")
+        sys.exit(f"emu198x-msx failed: {detail}")
     return {item["addr"]: bytes(item["bytes"]) for item in json.loads(result.stdout)["observations"]
             if item.get("kind") == "memory_read"}
 

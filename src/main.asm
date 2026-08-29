@@ -384,6 +384,8 @@ GAME_ID_HI:     defb    0
 GAME_ID_LO:     defb    0
 SEQUENCE_HI:    defb    0
 SEQUENCE_LO:    defb    0
+RSP_COUNT:      defb    0
+RSP_REMAINING:  defb    0
 
 ; Player card counts
 PLAYER_COUNTS:  defs    8, 0
