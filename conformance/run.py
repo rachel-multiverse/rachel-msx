@@ -55,8 +55,11 @@ def capture():
         json.dump(steps, output)
     result = subprocess.run(
         [EMU, "--headless", "--tape", TAP, "--autoload-tape", "--script", SCRIPT],
-        cwd=HERE, check=True, capture_output=True, text=True,
+        cwd=HERE, capture_output=True, text=True,
     )
+    if result.returncode:
+        detail = result.stderr.strip() or result.stdout.strip() or "no emulator output"
+        sys.exit(f"emu198x-spectrum failed: {detail}")
     return {item["addr"]: bytes(item["bytes"]) for item in json.loads(result.stdout)["observations"]
             if item.get("kind") == "memory_read"}
 
