@@ -7,7 +7,7 @@ SRC_DIR = src
 
 TARGET = $(BUILD_DIR)/rachel.com
 
-.PHONY: all conformance clean
+.PHONY: all test conformance clean
 
 all: $(BUILD_DIR) $(TARGET)
 	@echo "Built: $(TARGET)"
@@ -20,6 +20,9 @@ $(TARGET): $(SRC_DIR)/main.asm $(SRC_DIR)/*.asm $(SRC_DIR)/net/*.asm
 
 conformance:
 	python3 conformance/run.py
+
+test:
+	python3 -m unittest discover -s tests -v
 
 clean:
 	rm -rf $(BUILD_DIR)

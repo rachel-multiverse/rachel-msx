@@ -53,6 +53,9 @@ jobs:
       - name: Build MSX client
         run: make
 
+      - name: Check GR8NET UNAPI contract
+        run: make test
+
       - name: Run emulator-backed RUBP conformance
         env:
           RUBP_FIXTURES: ${{ github.workspace }}/canonical-protocol/specs/fixtures/rubp-messages-v1.json
